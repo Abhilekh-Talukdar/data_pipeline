@@ -1,5 +1,3 @@
-import io
-
 import pandas as pd
 import requests
 
@@ -15,11 +13,13 @@ REQUEST_TIMEOUT = (5, 60)  # connect timeout, read timeout
 
 @data_loader
 def load_data_from_api(*args, **kwargs):
-    """Load the source CSV, failing fast on network and HTTP errors."""
-    response = requests.get(API_URL, timeout=REQUEST_TIMEOUT)
-    response.raise_for_status()
-
-    return pd.read_csv(io.StringIO(response.text), sep=',')
+    """Stream the source CSV into pandas without buffering a second full copy."""
+    with requests.get(API_URL, timeout=REQUEST_TIMEOUT, stream=True) as response:
+        response.raise_for_status()
+        # Requests exposes the urllib3 response; enable transparent gzip decoding
+        # before pandas reads from the streaming file-like object.
+        response.raw.decode_content = True
+        return pd.read_csv(response.raw, sep=',')
 
 
 @test
